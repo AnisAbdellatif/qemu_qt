@@ -2,8 +2,10 @@
  * ESP8266 (Xtensa LX106) machine for SimulIDE
  *
  * SimulIDE uses a shared-memory bridge to access the UART and GPIO
- * peripherals. There is no boot ROM (the ESP8266 ROM is proprietary),
- * so the user firmware is loaded directly into IRAM.
+ * peripherals. The CPU starts in the ESP8266 mask ROM, which boots the
+ * flash image (-drive if=mtd) like the real chip. The mask ROM is
+ * proprietary and not bundled: "esp8266.rom" (64 KB) is supplied by the
+ * user and found through the -L data directories.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 or
@@ -43,8 +45,8 @@
 
 #define TYPE_ESP8266_CPU    XTENSA_CPU_TYPE_NAME("lx106")
 
-/* The user application is loaded at the start of the IRAM, there is
- * no boot ROM in the machine. */
+/* The mask ROM (64 KB at 0x40000000) boots the flash image; IROM code is
+ * fetched from flash through the SPI cache at 0x40200000. */
 #define ESP8266_IRAM_BASE   0x40000000
 #define ESP8266_IROM_BASE   0x40200000
 #define ESP8266_IROM_SIZE   0x100000
@@ -237,7 +239,8 @@ static void esp8266_machine_init(MachineState *machine)
         exit(1);
     }
 
-    /* The mask ROM is proprietary and is not bundled. */
+    /* The mask ROM is proprietary and is not bundled: the user supplies
+     * "esp8266.rom" in one of the -L data directories. */
     {
         g_autofree char *rom_filename = qemu_find_file(QEMU_FILE_TYPE_BIOS, ESP8266_ROM_NAME);
         gsize fsize = 0;
