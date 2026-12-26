@@ -305,6 +305,37 @@ static void esp32_soc_add_unimp_device(MemoryRegion *dest, const char* name, hwa
     g_free( name_apb );
 }
 
+/* Registers implemented in SimulIDE */
+static uint64_t esp32_simulide_read(void *opaque, hwaddr addr, unsigned int size)
+{
+    return readReg((uintptr_t)opaque + addr);
+}
+
+static void esp32_simulide_write(void *opaque, hwaddr addr, uint64_t value, unsigned int size)
+{
+    writeReg((uintptr_t)opaque + addr, value);
+}
+
+static const MemoryRegionOps esp32_simulide_ops = {
+    .read  = esp32_simulide_read,
+    .write = esp32_simulide_write,
+    .endianness = DEVICE_LITTLE_ENDIAN,
+    .impl.min_access_size = 4,
+    .impl.max_access_size = 4,
+};
+
+static void esp32_soc_add_simulide_device(MemoryRegion *dest, const char *name, hwaddr dport_base_addr)
+{
+    MemoryRegion *mr = g_new(MemoryRegion, 1);
+    memory_region_init_io(mr, NULL, &esp32_simulide_ops,
+                          (void *)(uintptr_t)(dport_base_addr & 0xFFFFF), name, 0x1000);
+    memory_region_add_subregion_overlap(dest, dport_base_addr, mr, 0);
+
+    MemoryRegion *mr_apb = g_new(MemoryRegion, 1);
+    memory_region_init_alias(mr_apb, NULL, name, mr, 0, 0x1000);
+    memory_region_add_subregion_overlap(dest, dport_base_addr - DR_REG_DPORT_APB_BASE + APB_REG_BASE, mr_apb, 0);
+}
+
 static void esp32_soc_realize( DeviceState *dev, Error **errp )
 {
     Esp32SocState *s = ESP32_SOC(dev);
@@ -555,7 +586,7 @@ static void esp32_soc_realize( DeviceState *dev, Error **errp )
     esp32_soc_add_unimp_device( sys_mem, "esp32.apbctrl", DR_REG_APB_CTRL_BASE, 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.i2s0"   , DR_REG_I2S_BASE     , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.i2s1"   , DR_REG_I2S1_BASE    , 0x1000 );
-    esp32_soc_add_unimp_device( sys_mem, "esp32.pcnt"   , DR_REG_PCNT_BASE    , 0x1000 );
+    esp32_soc_add_simulide_device( sys_mem, "esp32.pcnt", DR_REG_PCNT_BASE );
     esp32_soc_add_unimp_device( sys_mem, "esp32.fe2"          , DR_REG_FE2_BASE , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.chipv7_phy"   , DR_REG_PHY_BASE , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.chipv7_phyb"  , DR_REG_WDEV_BASE, 0x1000 );
