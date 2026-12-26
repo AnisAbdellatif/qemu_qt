@@ -545,8 +545,10 @@ void icount_start_warp_timer(void)
              */
             //printf( "Qemu: icount_start_warp_timer %li %li\n", timers_state.qemu_icount_bias, deadline ); fflush( stdout );
 
+            int64_t warp = icount_round( deadline ); // The bias counts instructions, not ns
+
             seqlock_write_lock(&timers_state.vm_clock_seqlock, &timers_state.vm_clock_lock);
-            qatomic_set_i64( &timers_state.qemu_icount_bias, timers_state.qemu_icount_bias + deadline ); // ------------------
+            qatomic_set_i64( &timers_state.qemu_icount_bias, timers_state.qemu_icount_bias + warp ); // ------------------
             seqlock_write_unlock(&timers_state.vm_clock_seqlock, &timers_state.vm_clock_lock);
 
             qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
