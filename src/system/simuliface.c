@@ -62,9 +62,8 @@ bool dispatchSimulideInterrupt( void )
     if( !pending ) return true;
 
     m_simulideInterruptHandler( pending, m_arena->irqLevel );
-    m_arena->irqNumber = 0;
 
-    return true;
+    return true; // updtInterrupts() frees the slot: doing it twice could drop the next interrupt
 }
 
 void setSimulideGpioHandler( SimulideGpioHandler handler )

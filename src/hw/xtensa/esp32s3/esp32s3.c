@@ -226,6 +226,21 @@ typedef struct Esp32s3SocState {
 #define RGB_QEMU_ORIGIN     0x51454d55
 #define RGB_QEMU_ORIGIN_REG 0x3F8
 
+static Esp32s3SocState *esp32s3_active_soc;
+
+/* Interrupts sent by SimulIDE: received UART bytes or the level of an interrupt source */
+static void esp32s3_simulide_interrupt(uint64_t irq_number, uint64_t irq_level)
+{
+    Esp32s3SocState *s = esp32s3_active_soc;
+
+    if (irq_number >= ETS_UART0_INTR_SOURCE &&
+        irq_number < ETS_UART0_INTR_SOURCE + ESP32S3_UART_COUNT) {
+        uart_set_interrupt(&s->uart[irq_number - ETS_UART0_INTR_SOURCE].parent, irq_level);
+    } else if (irq_number < ESP32S3_INT_MATRIX_INPUTS) {
+        qemu_set_irq(qdev_get_gpio_in(DEVICE(&s->intmatrix), irq_number), irq_level != 0);
+    }
+}
+
 static void remove_cpu_watchpoints(XtensaCPU* xcs)
 {
     for (int i = 0; i < MAX_NDBREAK; ++i) {
@@ -902,6 +917,9 @@ static void esp32s3_machine_init(MachineState *machine)
     // qdev_prop_set_chr(DEVICE(ss), "serial2", serial_hd(2));
 
     qdev_realize(DEVICE(ss), NULL, &error_fatal);
+
+    esp32s3_active_soc = ss;
+    setSimulideInterruptHandler(esp32s3_simulide_interrupt);
 
     object_initialize_child(OBJECT(ss), "extmem", &ss->cache, TYPE_ESP32S3_CACHE);
     object_initialize_child(OBJECT(ss), "spi1", &ss->spi1, TYPE_ESP32S3_SPI);
