@@ -1,43 +1,53 @@
+/*
+ * RMT (remote control) transmitter of the ESP32, ESP32-S3 and ESP32-C3
+ *
+ * Copyright (c) 2026 Anis Abdellatif
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
 #pragma once
 
-#include "hw/hw.h"
-#include "hw/registerfields.h"
-#include "hw/ssi/ssi.h"
+#include "hw/sysbus.h"
+#include "qemu/timer.h"
 
-#define TYPE_ESP32_RMT "ssi.esp32.rmt"
-#define ESP32_RMT(obj) OBJECT_CHECK(Esp32RmtState, (obj), TYPE_ESP32_RMT)
+#define TYPE_ESP32_RMT "misc.esp32.rmt"
+OBJECT_DECLARE_SIMPLE_TYPE(Esp32RmtState, ESP32_RMT)
 
-#define ESP32_RMT_BUF_WORDS 512
+#define ESP32_RMT_CHANNELS  8       /* The ESP32's: the S3 transmits on 4, the C3 on 2 */
+#define ESP32_RMT_REGS_SIZE 0x800
+#define ESP32_RMT_RAM_WORDS 512
+#define ESP32_RMT_IO_SIZE   0x1000
 
-typedef struct Esp32RmtState {
+typedef enum Esp32RmtChip {
+    ESP32_RMT_ESP32,
+    ESP32_RMT_ESP32S3,
+    ESP32_RMT_ESP32C3,
+} Esp32RmtChip;
+
+typedef struct Esp32RmtLayout Esp32RmtLayout;
+
+/* A transmission in progress */
+typedef struct Esp32RmtTx {
+    Esp32RmtState *rmt;
+    int channel;
+    bool busy;
+    bool done;          /* The end was read: the timer finishes the transmission */
+    bool threshold;     /* The timer is for a threshold interrupt */
+    bool level;         /* Last level sent */
+    unsigned pos;       /* Next symbol, from the channel's first word */
+    int64_t start_ns;
+    uint64_t ps;        /* How long the symbols read so far last */
+    QEMUTimer *timer;
+} Esp32RmtTx;
+
+struct Esp32RmtState {
     SysBusDevice parent_obj;
     MemoryRegion iomem;
     qemu_irq irq;
-    SSIBus *rmt;
-    uint32_t conf0[8];
-    uint32_t conf1[8];
-    uint32_t int_raw;
-    uint32_t int_en;
-    uint32_t txlim[8];
-    uint32_t apb_conf;
-    int sent;
-    bool unsent_data;
-    uint32_t data[ESP32_RMT_BUF_WORDS];
-    QEMUTimer rmt_timer;
-} Esp32RmtState;
 
-REG32(RMT_CH0CONF0, 0x20)
-    FIELD(RMT_CHnCONF0, MEM_SIZE, 24, 4)
-    FIELD(RMT_CHnCONF0, DIV_CNT, 0, 8)
-REG32(RMT_CH0CONF1, 0x24)
-    FIELD(RMT_CHnCONF1, MEM_RD_RST, 3, 1)
-    FIELD(RMT_CHnCONF1, TX_START, 0, 1)
-REG32(RMT_INT_RAW, 0xa0)
-REG32(RMT_INT_ST, 0xa4)
-REG32(RMT_INT_ENA, 0xa8)
-REG32(RMT_INT_CLR, 0xac)
-REG32(RMT_DATA, 0x800)
-REG32(RMT_TX_LIM, 0xd0)
-REG32(RMT_APB_CONF, 0xf0)
-    FIELD(RMT_APB_CONF, MEM_TX_WRAP_EN, 1, 1)
-    FIELD(RMT_APB_CONF, MEM_ACCESS_EN, 0, 1)
+    Esp32RmtChip chip;  /* Set before realize */
+    const Esp32RmtLayout *layout;
+    uint32_t regs[ESP32_RMT_REGS_SIZE / 4];
+    uint32_t ram[ESP32_RMT_RAM_WORDS];
+    Esp32RmtTx tx[ESP32_RMT_CHANNELS];
+};

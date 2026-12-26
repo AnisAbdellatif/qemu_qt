@@ -58,6 +58,7 @@
 #include "hw/xtensa/esp32s3/esp32s3_aes.h"
 #include "hw/xtensa/esp32s3/esp32s3_rsa.h"
 #include "hw/xtensa/esp32s3/esp32s3_hmac.h"
+#include "hw/xtensa/esp32/esp32_rmt.h"
 #include "hw/xtensa/esp32s3/esp32s3_ds.h"
 #include "hw/xtensa/esp32c3/esp32c3_timg.h"
 #include "hw/xtensa/esp32s3/esp32s3_systimer.h"
@@ -200,6 +201,7 @@ typedef struct Esp32s3SocState {
 
     ESP32C3UsbJtagState jtag;
     ESPRgbState rgb;
+    Esp32RmtState rmt;
 
     MemoryRegion iomem;
     DeviceState *eth;
@@ -272,6 +274,7 @@ static void esp32s3_soc_reset(DeviceState *dev)
         for (int i = 0; i < ESP32S3_I2C_COUNT; ++i) {
             device_cold_reset(DEVICE(&s->i2c[i]));
         }
+        device_cold_reset(DEVICE(&s->rmt));
         memset(s->fe2_regs, 0, sizeof(s->fe2_regs));
         memset(s->fe_regs, 0, sizeof(s->fe_regs));
         memset(s->nrx_regs, 0, sizeof(s->nrx_regs));
@@ -804,6 +807,7 @@ static void esp32s3_soc_init(Object *obj)
     // qdev_prop_set_chr(DEVICE(&s->uart[2]), "chardev", serial_hd(2));
 
     object_initialize_child(obj, "intmatrix", &s->intmatrix, TYPE_ESP32S3_INTMATRIX);
+    object_initialize_child(obj, "rmt", &s->rmt, TYPE_ESP32_RMT);
 
     if (esp32s3_find_wifi_nic()) {
         object_initialize_child(obj, "wifi", &s->wifi,
@@ -1157,7 +1161,14 @@ static void esp32s3_machine_init(MachineState *machine)
         memory_region_add_subregion_overlap(sys_mem, esp32s3_memmap[ESP32S3_MEMREGION_FRAMEBUF].base, &ss->rgb.vram, 0);
     }
 
-    esp32s3_soc_add_unimp_device(sys_mem, "esp32s3.rmt", DR_REG_RMT_BASE, 0x1000);
+    /* RMT realization */
+    {
+        ss->rmt.chip = ESP32_RMT_ESP32S3;
+        qdev_realize(DEVICE(&ss->rmt), &ss->periph_bus, &error_fatal);
+        esp32s3_soc_add_periph_device(sys_mem, &ss->rmt, DR_REG_RMT_BASE);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&ss->rmt), 0,
+                           qdev_get_gpio_in(intmatrix_dev, ETS_RMT_INTR_SOURCE));
+    }
 
     /* Need MMU initialized prior to ELF loading,
      * so that ELF gets loaded into virtual addresses

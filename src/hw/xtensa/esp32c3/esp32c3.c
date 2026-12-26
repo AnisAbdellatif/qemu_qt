@@ -55,6 +55,7 @@
 #include "hw/xtensa/esp32c3/esp32c3_i2c.h"
 #include "hw/xtensa/esp32c3/esp32c3_ana.h"
 #include "hw/xtensa/esp32c3/esp32c3_wifi.h"
+#include "hw/xtensa/esp32/esp32_rmt.h"
 
 #define ESP32C3_IO_WARNING          0
 #define ESP32C3_WIFI_DIAGNOSTICS    0
@@ -106,6 +107,7 @@ struct Esp32C3MachineState {
     ESP32C3RtcCntlState rtccntl;
     ESP32C3UsbJtagState jtag;
     ESPRgbState rgb;
+    Esp32RmtState rmt;
 };
 
 /* Fake register used by ESP-IDF application to determine whether the code is running on real hardware or on QEMU */
@@ -729,6 +731,7 @@ static void esp32c3_machine_init(MachineState *machine)
     object_initialize_child(OBJECT(machine), "rtccntl", &ms->rtccntl, TYPE_ESP32C3_RTC_CNTL);
     object_initialize_child(OBJECT(machine), "jtag", &ms->jtag, TYPE_ESP32C3_JTAG);
     object_initialize_child(OBJECT(machine), "rgb", &ms->rgb, TYPE_ESP_RGB);
+    object_initialize_child(OBJECT(machine), "rmt", &ms->rmt, TYPE_ESP32_RMT);
 
     /* Realize all the I/O peripherals we depend on */
 
@@ -979,6 +982,16 @@ static void esp32c3_machine_init(MachineState *machine)
         MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ms->rgb), 0);
         memory_region_add_subregion_overlap(sys_mem, DR_REG_FRAMEBUF_BASE, mr, 0);
         memory_region_add_subregion_overlap(sys_mem, esp32c3_memmap[ESP32C3_MEMREGION_FRAMEBUF].base, &ms->rgb.vram, 0);
+    }
+
+    /* RMT realization */
+    {
+        ms->rmt.chip = ESP32_RMT_ESP32C3;
+        sysbus_realize(SYS_BUS_DEVICE(&ms->rmt), &error_fatal);
+        MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ms->rmt), 0);
+        memory_region_add_subregion_overlap(sys_mem, DR_REG_RMT_BASE, mr, 0);
+        sysbus_connect_irq(SYS_BUS_DEVICE(&ms->rmt), 0,
+                           qdev_get_gpio_in(intmatrix_dev, ETS_RMT_INTR_SOURCE));
     }
 
     ///esp32c3_simulide_bridge_create(sys_mem, DEVICE(&ms->intmatrix));
