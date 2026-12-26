@@ -558,7 +558,7 @@ static void stm32_RCC_APB1ENR_write(Stm32Rcc *s, uint32_t new_value, bool init)
     //stm32_rcc_periph_enable( s, new_value, STM32_I2C1, RCC_APB1ENR_I2C1EN_BIT);
     //stm32_rcc_periph_enable( s, new_value, STM32_I2C2, RCC_APB1ENR_I2C2EN_BIT);
 
-    s->RCC_APB1ENR = new_value & 0x00005e7d;
+    s->RCC_APB1ENR = new_value & 0x3efec9ff;
 }
 
 static uint32_t stm32_RCC_BDCR_read(Stm32Rcc *s)
