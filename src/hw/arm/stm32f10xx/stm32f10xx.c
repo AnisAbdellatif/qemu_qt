@@ -48,7 +48,9 @@ typedef struct Stm32_Dwt Stm32_Dwt;
 
 struct Stm32_Dwt {
     MemoryRegion dwt_mem;
-    uint64_t last_cycle;
+    Clock*   clk;      // CPU clock
+    int64_t  last_ns;  // Virtual time of last update
+    double   fraction; // Part of a cycle not counted yet
     uint32_t CTRL;
     uint32_t CYCCNT;
 };
@@ -277,18 +279,33 @@ static uint64_t kernel_load_translate_fn(void *opaque, uint64_t from_addr) {
 }
 */
 
+static void dwt_update( Stm32_Dwt *s ) // Count CPU cycles since last update
+{
+    int64_t now = qemu_clock_get_ns( QEMU_CLOCK_VIRTUAL );
+
+    if( s->CTRL & 0x0001 )
+    {
+        double cycles = s->fraction + (double)(now - s->last_ns)*clock_get_hz( s->clk )/1e9;
+        uint64_t whole = (uint64_t)cycles;
+        s->CYCCNT  += (uint32_t)whole;
+        s->fraction = cycles - whole;
+    }
+    s->last_ns = now;
+}
+
 static MemTxResult dwt_write(void *opaque, hwaddr addr, uint64_t value, unsigned size, MemTxAttrs attrs)
 {
     Stm32_Dwt *s = opaque;
 
     if( attrs.user) return MEMTX_ERROR;
 
+    dwt_update( s );
+
     if     ( addr == 0) s->CTRL = value;
     else if( addr == 4)
     {
-        s->CYCCNT = value;
-        /// FIXME:
-        s->last_cycle = cpu_get_ticks();
+        s->CYCCNT   = value;
+        s->fraction = 0;
     }
     return MEMTX_OK;
 }
@@ -304,11 +321,7 @@ static MemTxResult dwt_read(void *opaque, hwaddr addr, uint64_t *data, unsigned 
     if     ( addr == 0 ) *data = s->CTRL;
     else if( addr == 4 )
     {
-        if( s->CTRL & 0x0001) {
-            uint64_t ticks = cpu_get_ticks();
-            s->CYCCNT += ticks - s->last_cycle;
-            s->last_cycle = ticks;
-        }
+        dwt_update( s );
         *data = s->CYCCNT;
     }
     return MEMTX_OK;
@@ -636,6 +649,7 @@ static void stm32f10xx_soc_realize( DeviceState *dev_soc, Error **errp )
     }
 
     // DWT
+    s->DWT.clk = s->sysclk;
     ARMv7MState *sc = ARMV7M(armv7m);
     // real size is 0xFFF, only use addr 0 and 4 for CTRL and CYCCNT fake device
     memory_region_init_io( &s->DWT.dwt_mem, OBJECT(s), &dwt_ops, &s->DWT, "dwt", 0x5 );
