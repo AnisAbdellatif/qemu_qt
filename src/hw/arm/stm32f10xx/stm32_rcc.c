@@ -273,6 +273,11 @@ struct Stm32Rcc {
 
     Clock *sysclk;
 
+    /* Frequencies last sent to SimulIDE */
+    uint32_t simuHclk;
+    uint32_t simuApb1;
+    uint32_t simuApb2;
+
     /* Private */
     MemoryRegion iomem;
 
@@ -400,6 +405,8 @@ static uint32_t stm32_RCC_CFGR_read(Stm32Rcc *s)
 }
 
 
+static void stm32_rcc_updt_simu_freqs( Stm32Rcc *s );
+
 static void stm32_RCC_CFGR_write(Stm32Rcc *s, uint32_t new_value, bool init)
 {
     uint32_t new_PLLMUL, new_PLLXTPRE, new_PLLSRC;
@@ -496,6 +503,7 @@ static void stm32_RCC_CFGR_write(Stm32Rcc *s, uint32_t new_value, bool init)
         case 0x2: clktree_set_selected_input(s->SYSCLK, s->RCC_CFGR_SW); break;
         default:  hw_error("Invalid input selected for SYSCLK");         break;
     }
+    stm32_rcc_updt_simu_freqs( s ); /* PPRE1 or PPRE2 can change without a change in HCLK */
 }
 
 /* Write the APB2 peripheral clock enable register
@@ -694,6 +702,27 @@ static void stm32_rcc_reset(DeviceState *dev)
 //    struct Clk *input[CLKTREE_MAX_INPUT];
 //};
 
+/* Send CPU and APB frequencies to SimulIDE if any of them changed. */
+static void stm32_rcc_updt_simu_freqs( Stm32Rcc *s )
+{
+    uint32_t hclk = clktree_get_output_freq( s->HCLK );
+    uint32_t apb1 = clktree_get_output_freq( s->PCLK1 );
+    uint32_t apb2 = clktree_get_output_freq( s->PCLK2 );
+
+    if( hclk == 0 ) return;
+    if( s->simuHclk == hclk && s->simuApb1 == apb1 && s->simuApb2 == apb2 ) return;
+
+    s->simuHclk = hclk;
+    s->simuApb1 = apb1;
+    s->simuApb2 = apb2;
+
+    updtStmFreqs( hclk, apb1, apb2 );
+
+    printf("Qemu: APB1 freq: %f MHz\n", (double)apb1/1000000.0 );
+    printf("Qemu: APB2 freq: %f MHz\n", (double)apb2/1000000.0 );
+    fflush( stdout );
+}
+
 /* IRQ handler to handle updates to the HCLK frequency.
  * This updates the SysTick scales. */
 static void stm32_rcc_hclk_upd_irq_handler(void *opaque, int n, int level)
@@ -722,10 +751,7 @@ static void stm32_rcc_hclk_upd_irq_handler(void *opaque, int n, int level)
         clktree_set_selected_input( s->PCLK1, 0 );
         clktree_set_selected_input( s->PCLK2, 0 );
 
-        uint32_t apb1 = clktree_get_output_freq( s->PCLK1 );
-        uint32_t apb2 = clktree_get_output_freq( s->PCLK2 );
-
-        updtStmFreqs( hclk_freq, apb1, apb2 );
+        stm32_rcc_updt_simu_freqs( s );
 
         /// uint64_t now = getQemu_ps();
         /// waitForSynch();
@@ -734,13 +760,10 @@ static void stm32_rcc_hclk_upd_irq_handler(void *opaque, int n, int level)
         /// m_arena->simuAction = SIM_FREQ;
         /// m_arena->simuTime = now;
 
-        printf("Qemu: APB1 freq: %f MHz\n", (double)apb1/1000000.0 );
-        printf("Qemu: APB2 freq: %f MHz\n", (double)apb2/1000000.0 );
         //printf("Qemu:  %i %i %i\n", s->PCLK1->multiplier, s->PCLK1->divisor,s->PCLK1->input_freq );
         //printf("Qemu:  %i %i %i\n", s->PCLK2->multiplier, s->PCLK2->divisor,s->PCLK2->input_freq );
 
         //printf("Qemu:  %i %i\n", s->RCC_CFGR_PPRE1, s->RCC_CFGR_PPRE2 );
-        fflush( stdout );
     }
 }
 

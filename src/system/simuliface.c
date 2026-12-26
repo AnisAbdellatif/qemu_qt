@@ -319,8 +319,8 @@ void updtStmFreqs( uint32_t cpuHz, uint32_t apb1Hz, uint32_t apb2Hz )
     updtCpuFreqHz( cpuHz );
 
     waitForSynch();
-    m_arena->regData    = apb1Hz;
-    m_arena->regAddr    = apb2Hz;
+    m_arena->regData    = apb2Hz; // Stm32::updtFrequency() reads APB2 here
+    m_arena->regAddr    = apb1Hz; // and APB1 here
     m_arena->simuAction = SIM_FREQ;
     m_arena->simuTime   = icount_get_ps();
 }
