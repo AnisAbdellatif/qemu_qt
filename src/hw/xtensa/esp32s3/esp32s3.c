@@ -142,6 +142,9 @@ static const struct MemmapEntry {
 #define ESP32S3_LEDC_BRIDGE_SIZE  0x100
 #define ESP32S3_PCNT_BRIDGE_BASE  (DR_REG_PCNT_BASE - DR_REG_UART_BASE)
 #define ESP32S3_PCNT_BRIDGE_SIZE  0x100
+#define ESP32S3_PWM0_BRIDGE_BASE  (DR_REG_PWM0_BASE - DR_REG_UART_BASE)
+#define ESP32S3_PWM1_BRIDGE_BASE  (DR_REG_PWM1_BASE - DR_REG_UART_BASE)
+#define ESP32S3_PWM_BRIDGE_SIZE   0x1000
 
 /* SENS SAR ADC1 oneshot registers forwarded to SimulIDE (sens_reg.h offsets).
  * SimulIDE owns the register contents: it samples the pin on START and
@@ -608,6 +611,12 @@ static bool esp32s3_iomux_offset_valid(hwaddr offset)
     return pin < 22 || pin > 25;
 }
 
+static bool esp32s3_is_mcpwm(hwaddr addr)
+{
+    return (addr >= ESP32S3_PWM0_BRIDGE_BASE && addr < ESP32S3_PWM0_BRIDGE_BASE + ESP32S3_PWM_BRIDGE_SIZE) ||
+           (addr >= ESP32S3_PWM1_BRIDGE_BASE && addr < ESP32S3_PWM1_BRIDGE_BASE + ESP32S3_PWM_BRIDGE_SIZE);
+}
+
 static uint64_t esp32s3_io_read(void *opaque, hwaddr addr, unsigned int size)
 {
     Esp32s3SocState *s = opaque;
@@ -617,6 +626,10 @@ static uint64_t esp32s3_io_read(void *opaque, hwaddr addr, unsigned int size)
 
     if (addr >= ESP32S3_LEDC_BRIDGE_BASE &&
         addr < ESP32S3_LEDC_BRIDGE_BASE + ESP32S3_LEDC_BRIDGE_SIZE) {
+        return readReg(addr);
+    }
+
+    if (esp32s3_is_mcpwm(addr)) {
         return readReg(addr);
     }
 
@@ -693,6 +706,11 @@ static void esp32s3_io_write(void *opaque, hwaddr addr, uint64_t value, unsigned
         addr < ESP32S3_LEDC_BRIDGE_BASE + ESP32S3_LEDC_BRIDGE_SIZE) {
         writeReg(addr, value);
 
+        return;
+    }
+
+    if (esp32s3_is_mcpwm(addr)) {
+        writeReg(addr, value);
         return;
     }
 
