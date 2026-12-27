@@ -140,6 +140,12 @@ typedef struct ESPGdmaClass {
 
 
 /**
+ * @brief Set interrupt status bits of a channel, for peripherals which follow its descriptors themselves
+ */
+void esp_gdma_raise_channel(ESPGdmaState *s, uint32_t dir, uint32_t chan, uint32_t mask);
+
+
+/**
  * @brief Get the channel configured for the given peripheral
  *
  * @param s GDMA state

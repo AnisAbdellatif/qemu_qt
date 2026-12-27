@@ -58,6 +58,7 @@
 #include "hw/xtensa/esp32s3/esp32s3_aes.h"
 #include "hw/xtensa/esp32s3/esp32s3_rsa.h"
 #include "hw/xtensa/esp32s3/esp32s3_hmac.h"
+#include "hw/xtensa/esp32/esp32_i2s.h"
 #include "hw/xtensa/esp32s3/esp32s3_ds.h"
 #include "hw/xtensa/esp32c3/esp32c3_timg.h"
 #include "hw/xtensa/esp32s3/esp32s3_systimer.h"
@@ -200,6 +201,7 @@ typedef struct Esp32s3SocState {
 
     ESP32C3UsbJtagState jtag;
     ESPRgbState rgb;
+    Esp32I2sState i2s[2];
 
     MemoryRegion iomem;
     DeviceState *eth;
@@ -271,6 +273,9 @@ static void esp32s3_soc_reset(DeviceState *dev)
         }
         for (int i = 0; i < ESP32S3_I2C_COUNT; ++i) {
             device_cold_reset(DEVICE(&s->i2c[i]));
+        }
+        for (int i = 0; i < 2; i++) {
+            device_cold_reset(DEVICE(&s->i2s[i]));
         }
         memset(s->fe2_regs, 0, sizeof(s->fe2_regs));
         memset(s->fe_regs, 0, sizeof(s->fe_regs));
@@ -804,6 +809,9 @@ static void esp32s3_soc_init(Object *obj)
     // qdev_prop_set_chr(DEVICE(&s->uart[2]), "chardev", serial_hd(2));
 
     object_initialize_child(obj, "intmatrix", &s->intmatrix, TYPE_ESP32S3_INTMATRIX);
+    for (int i = 0; i < 2; i++) {
+        object_initialize_child(obj, i ? "i2s1" : "i2s0", &s->i2s[i], TYPE_ESP32_I2S);
+    }
 
     if (esp32s3_find_wifi_nic()) {
         object_initialize_child(obj, "wifi", &s->wifi,
@@ -1158,6 +1166,19 @@ static void esp32s3_machine_init(MachineState *machine)
     }
 
     esp32s3_soc_add_unimp_device(sys_mem, "esp32s3.rmt", DR_REG_RMT_BASE, 0x1000);
+
+    /* I2S realization */
+    {
+        const hwaddr i2s_base[2] = { DR_REG_I2S_BASE, DR_REG_I2S1_BASE };
+        const uint32_t i2s_bridge[2] = { 0x0F000, 0x2D000 };
+        for (int i = 0; i < 2; i++) {
+            ss->i2s[i].number = i;
+            ss->i2s[i].bridge = i2s_bridge[i];
+            ss->i2s[i].gdma = ESP_GDMA(&ss->gdma);
+            qdev_realize(DEVICE(&ss->i2s[i]), &ss->periph_bus, &error_fatal);
+            esp32s3_soc_add_periph_device(sys_mem, &ss->i2s[i], i2s_base[i]);
+        }
+    }
 
     /* Need MMU initialized prior to ELF loading,
      * so that ELF gets loaded into virtual addresses

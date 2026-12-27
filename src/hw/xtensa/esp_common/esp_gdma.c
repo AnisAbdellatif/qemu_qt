@@ -79,6 +79,12 @@ static void esp_gdma_set_status(DmaIntState* state, uint32_t mask)
 
 
 
+void esp_gdma_raise_channel(ESPGdmaState *s, uint32_t dir, uint32_t chan, uint32_t mask)
+{
+    esp_gdma_set_status(&s->ch_conf[dir][chan].int_state, mask);
+}
+
+
 /**
  * @brief Clear the status bit for the given channel
 */

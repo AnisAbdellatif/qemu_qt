@@ -108,6 +108,7 @@ SOURCES += \
     $$PWD/../../src/hw/xtensa/esp32c3/esp32c3_xts_aes.c \
     $$PWD/../../src/hw/xtensa/esp32c3/esp32c3_wifi.c \
     $$PWD/../../src/hw/xtensa/esp32/esp32_gpio.c \
+    $$PWD/../../src/hw/xtensa/esp32/esp32_i2s.c \
     $$PWD/../../src/hw/xtensa/esp_common/esp_aes.c \
     $$PWD/../../src/hw/xtensa/esp_common/esp_ds.c \
     $$PWD/../../src/hw/xtensa/esp_common/esp_efuse.c \
