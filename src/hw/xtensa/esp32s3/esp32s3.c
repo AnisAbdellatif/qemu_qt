@@ -142,6 +142,8 @@ static const struct MemmapEntry {
 #define ESP32S3_LEDC_BRIDGE_SIZE  0x100
 #define ESP32S3_PCNT_BRIDGE_BASE  (DR_REG_PCNT_BASE - DR_REG_UART_BASE)
 #define ESP32S3_PCNT_BRIDGE_SIZE  0x100
+#define ESP32S3_TWAI_BRIDGE_BASE  (DR_REG_TWAI_BASE - DR_REG_UART_BASE)
+#define ESP32S3_TWAI_BRIDGE_SIZE  0x80
 
 /* SENS SAR ADC1 oneshot registers forwarded to SimulIDE (sens_reg.h offsets).
  * SimulIDE owns the register contents: it samples the pin on START and
@@ -620,6 +622,11 @@ static uint64_t esp32s3_io_read(void *opaque, hwaddr addr, unsigned int size)
         return readReg(addr);
     }
 
+    if (addr >= ESP32S3_TWAI_BRIDGE_BASE &&
+        addr < ESP32S3_TWAI_BRIDGE_BASE + ESP32S3_TWAI_BRIDGE_SIZE) {
+        return readReg(addr);
+    }
+
     if (addr >= ESP32S3_PCNT_BRIDGE_BASE &&
         addr < ESP32S3_PCNT_BRIDGE_BASE + ESP32S3_PCNT_BRIDGE_SIZE) {
         return readReg(addr);
@@ -693,6 +700,12 @@ static void esp32s3_io_write(void *opaque, hwaddr addr, uint64_t value, unsigned
         addr < ESP32S3_LEDC_BRIDGE_BASE + ESP32S3_LEDC_BRIDGE_SIZE) {
         writeReg(addr, value);
 
+        return;
+    }
+
+    if (addr >= ESP32S3_TWAI_BRIDGE_BASE &&
+        addr < ESP32S3_TWAI_BRIDGE_BASE + ESP32S3_TWAI_BRIDGE_SIZE) {
+        writeReg(addr, value);
         return;
     }
 

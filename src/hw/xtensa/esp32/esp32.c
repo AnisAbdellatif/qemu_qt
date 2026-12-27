@@ -587,6 +587,7 @@ static void esp32_soc_realize( DeviceState *dev, Error **errp )
     esp32_soc_add_unimp_device( sys_mem, "esp32.i2s0"   , DR_REG_I2S_BASE     , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.i2s1"   , DR_REG_I2S1_BASE    , 0x1000 );
     esp32_soc_add_simulide_device( sys_mem, "esp32.pcnt", DR_REG_PCNT_BASE );
+    esp32_soc_add_simulide_device( sys_mem, "esp32.twai", DR_REG_CAN_BASE );
     esp32_soc_add_unimp_device( sys_mem, "esp32.fe2"          , DR_REG_FE2_BASE , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.chipv7_phy"   , DR_REG_PHY_BASE , 0x1000 );
     esp32_soc_add_unimp_device( sys_mem, "esp32.chipv7_phyb"  , DR_REG_WDEV_BASE, 0x1000 );
